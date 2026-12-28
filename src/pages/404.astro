@@ -1,0 +1,10 @@
+---
+import Base from '../layouts/Base.astro';
+import { ui } from '../content/site';
+---
+<Base lang="es" title="404" alternate="/en/" noindex bare>
+  <main class="wrap grid min-h-svh content-center gap-6">
+    <h1 class="h2">{ui.notFound.title.es}<br /><span class="text-muted" lang="en">{ui.notFound.title.en}</span></h1>
+    <p class="flex flex-wrap gap-3"><a class="btn btn-main" href="/">{ui.notFound.back.es}</a><a class="btn btn-line" href="/en/" lang="en">{ui.notFound.back.en}</a></p>
+  </main>
+</Base>

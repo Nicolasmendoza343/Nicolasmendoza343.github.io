@@ -1,0 +1,77 @@
+---
+import { days, repeated, totals } from '../lib/campaign';
+import { b, num, type Lang } from '../lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const max = Math.ceil(Math.max(...days.map((d) => d.raw)) / 100) * 100;
+const usd = (n: number) => `US$ ${num(n, lang, 2)}`;
+const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === 'es' ? 'es-CO' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const tx = {
+  view: b('Datos que se muestran', 'Data shown'),
+  raw: b('Como llegaron', 'As received'), clean: b('Ya limpios', 'After cleaning'),
+  spend: b('Gasto en el almacén', 'Spend in the warehouse'), ref: b('Gasto según la plataforma', 'Spend per the platform'), gap: b('Diferencia', 'Difference'),
+  chart: b('Gasto diario en dólares', 'Daily spend in US dollars'),
+  valid: b('Gasto válido', 'Valid spend'), excess: b('Gasto repetido', 'Repeated spend'),
+  list: b('Registros que se cargaron dos veces', 'Records that were loaded twice'),
+  date: b('Día', 'Day'), platform: b('Plataforma', 'Platform'), camp: b('Campaña', 'Campaign'), first: b('Primera carga', 'First load'), second: b('Segunda carga', 'Second load'), kind: b('Qué pasó', 'What happened'),
+  same: b('Se repitió igual', 'Exact repeat'), revised: b('Llegó corregida', 'Corrected version'),
+};
+---
+<reconcile-demo class="panel block" data-mode="raw">
+  <div class="seg" role="group" aria-label={tx.view[lang]}>
+    <button type="button" data-set="raw" aria-pressed="true">{tx.raw[lang]}</button>
+    <button type="button" data-set="clean" aria-pressed="false">{tx.clean[lang]}</button>
+  </div>
+  <dl class="mt-8 flex flex-wrap gap-x-14 gap-y-5" aria-live="polite">
+    <div><dt class="text-muted">{tx.spend[lang]}</dt><dd class="big"><span class="is-raw">{usd(totals.raw)}</span><span class="is-clean">{usd(totals.clean)}</span></dd></div>
+    <div><dt class="text-muted">{tx.ref[lang]}</dt><dd class="big">{usd(totals.reference)}</dd></div>
+    <div><dt class="text-muted">{tx.gap[lang]}</dt><dd class="big"><span class="is-raw">+{usd(totals.raw - totals.reference)}</span><span class="is-clean">{usd(0)}</span></dd></div>
+  </dl>
+  <div class="mt-10 flex flex-wrap justify-between gap-x-8 gap-y-2 text-[0.95rem] text-muted">
+    <p>{tx.chart[lang]}</p>
+    <p class="flex gap-6"><span class="key"><i class="bg-blue"></i>{tx.valid[lang]}</span><span class="key"><i class="bg-violet"></i>{tx.excess[lang]}</span></p>
+  </div>
+  <ol class="mt-12 flex h-56 items-end gap-1 border-b border-line sm:gap-2">
+    {days.map((d) => (
+      <li class="group relative flex h-full flex-1 flex-col justify-end" tabindex="0" aria-label={`${day(d.date)}: ${tx.valid[lang]} ${usd(d.clean)}, ${tx.excess[lang]} ${usd(d.raw - d.clean)}`}>
+        {d.raw > d.clean && <span class="excess mb-0.5 block rounded-t bg-violet" style={`height:${((d.raw - d.clean) / max) * 100}%`}></span>}
+        <span class="block bg-blue group-hover:brightness-125" class:list={{ 'rounded-t': d.raw === d.clean }} style={`height:${(d.clean / max) * 100}%`}></span>
+        <span class="tip" aria-hidden="true"><b>{usd(d.clean)}</b>{d.raw > d.clean && <span class="excess-text">+{usd(d.raw - d.clean)}</span>}<span class="text-muted">{day(d.date)}</span></span>
+      </li>
+    ))}
+  </ol>
+  <div class="mt-2 flex justify-between text-[0.9rem] text-muted"><span>{day(days[0].date)}</span><span>{day(days.at(-1)!.date)}</span></div>
+  <h3 class="mt-10 text-xl font-semibold">{tx.list[lang]}</h3>
+  <div class="overflow-x-auto" tabindex="0" role="region" aria-label={tx.list[lang]}>
+    <table class="data-table mt-3 min-w-[38rem]">
+      <thead><tr>{[tx.date, tx.platform, tx.camp, tx.first, tx.second, tx.kind].map((h) => <th scope="col">{h[lang]}</th>)}</tr></thead>
+      <tbody>{repeated.map((r) => <tr><td>{day(r.date)}</td><td>{r.platform}</td><td>{r.campaign}</td><td class="old">{usd(r.loads[0])}</td><td>{usd(r.loads[1])}</td><td>{(r.revised ? tx.revised : tx.same)[lang]}</td></tr>)}</tbody>
+    </table>
+  </div>
+</reconcile-demo>
+
+<style>
+  .big { font-family: var(--font-display); font-size: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  [data-mode='raw'] .is-clean, [data-mode='clean'] .is-raw, [data-mode='clean'] .excess-text { display: none; }
+  .excess { transition: height .35s ease, opacity .35s; }
+  [data-mode='clean'] .excess { height: 0 !important; opacity: 0; }
+  [data-mode='clean'] .old { text-decoration: line-through; color: var(--color-muted); }
+  .key { display: inline-flex; align-items: center; gap: .5rem; }
+  .key i { width: .8rem; height: .8rem; border-radius: 3px; }
+  .tip { position: absolute; bottom: 100%; left: 50%; z-index: 5; display: none; translate: -50% -6px; flex-direction: column; white-space: nowrap; border-radius: .6rem; background: var(--color-line); padding: .4rem .7rem; font-size: .9rem; line-height: 1.35; }
+  li:hover .tip, li:focus-visible .tip { display: flex; }
+  li:first-child .tip { left: 0; translate: 0 -6px; }
+  li:last-child .tip { left: auto; right: 0; translate: 0 -6px; }
+</style>
+
+<script>
+  class ReconcileDemo extends HTMLElement {
+    connectedCallback() {
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-set]')];
+      buttons.forEach((b) => b.addEventListener('click', () => {
+        this.dataset.mode = b.dataset.set;
+        buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      }));
+    }
+  }
+  customElements.define('reconcile-demo', ReconcileDemo);
+</script>

@@ -1,0 +1,50 @@
+---
+import { ui } from '../content/site';
+import { cvPdf, homePath, type Lang } from '../lib/i18n';
+interface Props { lang: Lang; alternate: string }
+const { lang, alternate } = Astro.props;
+const home = homePath(lang);
+---
+<header class="sticky top-0 z-40 bg-ink">
+  <div class="wrap flex h-16 items-center gap-3 sm:gap-6">
+    <a href={home} class="font-display text-base min-[23rem]:text-lg font-semibold tracking-tight whitespace-nowrap sm:text-xl">Nicolás Mendoza</a>
+    <nav id="menu" aria-label={ui.mainNav[lang]} class="site-nav ml-auto">
+      <ul class="flex flex-col gap-1 nav:flex-row nav:gap-0">
+        {ui.nav.slice(1).map(([id, label]) => (
+          <li><a href={`${home}#${id}`} class="flex min-h-11 items-center rounded-full px-2.5 text-[0.95rem] whitespace-nowrap text-muted transition-colors hover:text-text">{label[lang]}</a></li>
+        ))}
+        <li class="nav:hidden"><a href={cvPdf(lang)} download class="btn btn-main mt-3">{ui.cv[lang]}</a></li>
+      </ul>
+    </nav>
+    <div class="flex items-center gap-2 max-nav:ml-auto">
+      <div class="flex text-[0.95rem] font-medium">
+        {(['es', 'en'] as const).map((code) => code === lang
+          ? <span aria-current="true" class="max-[23rem]:hidden grid size-11 place-items-center text-text underline decoration-glow decoration-2 underline-offset-[6px]">{code.toUpperCase()}</span>
+          : <a href={alternate} hreflang={code} lang={code} data-lang={code} aria-label={`${code.toUpperCase()}: ${ui.switchTo[lang]}`} class="grid size-11 place-items-center text-muted hover:text-text">{code.toUpperCase()}</a>)}
+      </div>
+      <a href={cvPdf(lang)} download class="btn btn-line max-nav:hidden">{ui.cv[lang]}</a>
+      <button id="menu-btn" type="button" aria-controls="menu" aria-expanded="false" class="btn btn-line nav:hidden">{ui.menu[lang]}</button>
+    </div>
+  </div>
+</header>
+
+<style>
+  @media (max-width: 73.99rem) {
+    .site-nav { display: none; position: absolute; inset: 4rem 0 auto; background: var(--color-surface); padding: 1rem 1.25rem 1.5rem; }
+    .site-nav[data-open] { display: block; }
+  }
+</style>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('#menu-btn')!;
+  const menu = document.querySelector<HTMLElement>('#menu')!;
+  const set = (open: boolean) => { menu.toggleAttribute('data-open', open); btn.setAttribute('aria-expanded', String(open)); };
+  btn.addEventListener('click', () => set(!menu.hasAttribute('data-open')));
+  menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.hasAttribute('data-open')) { set(false); btn.focus(); } });
+  document.querySelector<HTMLAnchorElement>('[data-lang]')!.addEventListener('click', (e) => {
+    const a = e.currentTarget as HTMLAnchorElement;
+    try { localStorage.setItem('lang', a.dataset.lang!); } catch {}
+    a.hash = location.hash;
+  });
+</script>

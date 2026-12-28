@@ -1,0 +1,65 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { site, ui } from '../content/site';
+import type { Lang } from '../lib/i18n';
+
+interface Props { lang: Lang; title?: string; description?: string; alternate: string; noindex?: boolean; bare?: boolean }
+const { lang, title, description = ui.description[lang], alternate, noindex, bare } = Astro.props;
+const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | Data Engineer`;
+const canonical = new URL(Astro.url.pathname, site.url).href;
+const other = new URL(alternate, site.url).href;
+const person = {
+  '@context': 'https://schema.org', '@type': 'Person', name: site.name, jobTitle: 'Data Engineer', url: site.url,
+  sameAs: [site.github, site.linkedin], alumniOf: 'Universidad Nacional de Colombia',
+};
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0a0f1d" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {noindex ? <meta name="robots" content="noindex" /> : (
+      <Fragment>
+        <link rel="alternate" hreflang={lang} href={canonical} />
+        <link rel="alternate" hreflang={lang === 'es' ? 'en' : 'es'} href={other} />
+        <link rel="alternate" hreflang="x-default" href={lang === 'es' ? canonical : other} />
+        <link rel="sitemap" href="/sitemap-index.xml" />
+      </Fragment>
+    )}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={`${site.url}/og.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content={lang === 'es' ? 'es_CO' : 'en_US'} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
+    {!bare && (
+      <script is:inline define:vars={{ lang, alternate }}>
+        try {
+          const saved = localStorage.getItem('lang');
+          if (saved && saved !== lang) location.replace(alternate + location.hash);
+        } catch {}
+      </script>
+    )}
+  </head>
+  <body>
+    {bare ? <slot /> : (
+      <Fragment>
+        <a href="#contenido" class="btn btn-main fixed top-3 left-3 z-50 -translate-y-24 focus:translate-y-0">{ui.skip[lang]}</a>
+        <Header lang={lang} alternate={alternate} />
+        <main id="contenido"><slot /></main>
+        <Footer lang={lang} />
+      </Fragment>
+    )}
+  </body>
+</html>

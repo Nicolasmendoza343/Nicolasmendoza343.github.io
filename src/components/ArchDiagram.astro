@@ -1,0 +1,119 @@
+---
+import { architectures, type Architecture } from '../content/architectures';
+import { ui } from '../content/site';
+import type { Lang } from '../lib/i18n';
+interface Props { lang: Lang; only?: Architecture['id'] }
+const { lang, only } = Astro.props;
+const shown = only ? architectures.filter((a) => a.id === only) : architectures;
+const f = ui.architecture.fields;
+const uid = only ?? 'all';
+---
+<arch-diagram class="block">
+  {!only && (
+    <div role="tablist" aria-label={ui.architecture.title[lang]} class="seg mb-6 bg-surface!">
+      {shown.map((a, i) => (
+        <button type="button" role="tab" id={`tab-${a.id}`} aria-controls={`arch-${uid}-${a.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{a.title[lang]}</button>
+      ))}
+    </div>
+  )}
+  {shown.map((a, i) => (
+    <div id={`arch-${uid}-${a.id}`} class:list={['arch panel', a.id]} role={only ? undefined : 'tabpanel'} aria-labelledby={only ? undefined : `tab-${a.id}`} hidden={i > 0}>
+      <p class="text-muted">{a.context[lang]}</p>
+      <ol class="track mt-6">
+        {a.stations.map((s, n) => (
+          <li>
+            <button type="button" aria-pressed={n === 0 ? 'true' : 'false'} aria-controls={`st-${uid}-${a.id}-${n}`}>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" /><circle class="core" cx="16" cy="16" r="6" /></svg>
+              <span>{s.name[lang]}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div class="detail" aria-live="polite">
+        {a.stations.map((s, n) => (
+          <div id={`st-${uid}-${a.id}-${n}`} hidden={n > 0} class="grid gap-x-10 gap-y-6 md:grid-cols-[1.1fr_1fr]">
+            <div>
+              <h3 class="text-2xl font-semibold">{s.name[lang]}</h3>
+              <p class="mt-1 font-mono text-[0.9rem] text-glow">{s.tech}</p>
+              <p class="mt-4 text-lg">{s.what[lang]}</p>
+            </div>
+            <dl class="grid content-start gap-4">
+              <div><dt>{f.solves[lang]}</dt><dd>{s.solves[lang]}</dd></div>
+              <div><dt>{f.io[lang]}</dt><dd>{s.input[lang]} <span aria-hidden="true">→</span><span class="sr-only">:</span> {s.output[lang]}</dd></div>
+              <div><dt>{f.check[lang]}</dt><dd>{s.check[lang]}</dd></div>
+            </dl>
+          </div>
+        ))}
+      </div>
+    </div>
+  ))}
+</arch-diagram>
+
+<style>
+  .arch { --c: var(--color-blue); }
+  .arch.ml { --c: var(--color-violet); }
+  .arch.infra { --c: var(--color-teal); }
+  .track { display: flex; }
+  .track li { position: relative; flex: 1 1 0; min-width: 0; }
+  .track li + li::before {
+    content: ''; position: absolute; top: 1.4rem; right: 50%; width: 100%; height: 3px;
+    background: repeating-linear-gradient(90deg, var(--c) 0 10px, transparent 10px 18px); opacity: .55;
+  }
+  .track li + li::after {
+    content: ''; position: absolute; top: calc(1.4rem - 2px); right: 50%; width: 100%; height: 7px;
+    background: radial-gradient(circle at 3.5px, var(--color-glow) 3.5px, transparent 4px) no-repeat;
+    animation: move 2.6s linear infinite; will-change: transform;
+  }
+  @keyframes move { to { transform: translateX(100%); } }
+  .track button { position: relative; z-index: 1; display: flex; width: 100%; flex-direction: column; align-items: center; gap: .6rem; padding: .25rem .15rem .75rem; color: var(--color-muted); font-size: .95rem; line-height: 1.2; }
+  .track svg { width: 2.5rem; height: 2.5rem; fill: var(--color-surface); stroke: var(--c); stroke-width: 2.5; transition: transform .2s; }
+  .track .core { fill: transparent; stroke: none; }
+  .track button:hover, .track button[aria-pressed='true'] { color: var(--color-text); }
+  .track button:hover svg { transform: scale(1.12); }
+  .track button[aria-pressed='true'] .core { fill: var(--color-glow); }
+  .detail { margin-top: 1.5rem; border-top: 1px solid var(--color-line); padding-top: 1.75rem; }
+  dt { color: var(--color-muted); font-size: .95rem; }
+  @media (prefers-reduced-motion: reduce) { .track li + li::after { display: none; } }
+  @media (min-width: 48rem) { .detail { min-height: 21rem; } }
+  @media (max-width: 47.99rem) {
+    .track { flex-direction: column; }
+    .track li + li::before { top: -50%; right: auto; left: 1.4rem; width: 3px; height: 100%; background: repeating-linear-gradient(var(--c) 0 8px, transparent 8px 14px); }
+    .track li + li::after { display: none; }
+    .track button { flex-direction: row; gap: 1rem; padding: .3rem .25rem; font-size: 1.0625rem; text-align: left; }
+    .track svg { flex: none; }
+  }
+</style>
+
+<script>
+  class ArchDiagram extends HTMLElement {
+    connectedCallback() {
+      const tabs = [...this.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+      const pick = (tab: HTMLButtonElement) => tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')!)!.hidden = !on;
+      });
+      tabs.forEach((t, i) => {
+        t.addEventListener('click', () => pick(t));
+        t.addEventListener('keydown', (e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (!step) return;
+          const next = tabs[(i + step + tabs.length) % tabs.length];
+          pick(next); next.focus();
+        });
+      });
+      for (const track of this.querySelectorAll('.track')) {
+        const stations = [...track.querySelectorAll<HTMLButtonElement>('button')];
+        const show = (b: HTMLButtonElement) => stations.forEach((s) => {
+          s.setAttribute('aria-pressed', String(s === b));
+          document.getElementById(s.getAttribute('aria-controls')!)!.hidden = s !== b;
+        });
+        stations.forEach((s) => {
+          s.addEventListener('click', () => show(s));
+          s.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(s); });
+        });
+      }
+    }
+  }
+  customElements.define('arch-diagram', ArchDiagram);
+</script>

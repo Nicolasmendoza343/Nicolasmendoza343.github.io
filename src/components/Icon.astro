@@ -1,0 +1,8 @@
+---
+import * as icons from 'simple-icons';
+interface Props { name: string; class?: string }
+const { name, class: cls } = Astro.props;
+const icon = Object.values(icons).find((i) => i.slug === name);
+if (!icon) throw new Error(`simple-icons: ${name}`);
+---
+<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class={cls}><path d={icon.path} /></svg>

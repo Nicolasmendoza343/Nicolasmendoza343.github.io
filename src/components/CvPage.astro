@@ -1,0 +1,51 @@
+---
+import Base from '../layouts/Base.astro';
+import { site, ui } from '../content/site';
+import { courses, degrees, jobs } from '../content/career';
+import { skillGroups } from '../content/skills';
+import { projects } from '../content/projects';
+import { homePath, type Lang } from '../lib/i18n';
+import { monthYear } from '../lib/dates';
+const { lang } = Astro.props as { lang: Lang };
+const previa = projects[0];
+const skill = (name: string) => (name.includes('Neural') ? name.split(' / ')[lang === 'es' ? 0 : 1] : name);
+---
+<Base lang={lang} title="CV" alternate={homePath(lang)} noindex bare>
+  <main class="cv">
+    <h1>{site.name}</h1>
+    <p class="role">{ui.role[lang]}</p>
+    <p>{ui.contact.location[lang]} | <a href={`mailto:${site.email}`}>{site.email}</a> | <a href={site.linkedin}>LinkedIn</a> | <a href={site.github}>GitHub</a> | <a href={site.url}>nicolasmendoza343.github.io</a></p>
+    <p class="intro">{ui.hero.intro[lang]}</p>
+    <h2>{ui.experience.title[lang]}</h2>
+    {jobs.map((j) => (
+      <section>
+        <h3>{j.role[lang]}, {j.org}<span>{monthYear(j.start, lang)} – {j.end ? monthYear(j.end, lang) : ui.experience.now[lang]}</span></h3>
+        {j.points.length ? <ul>{j.points.map((p) => <li>{p[lang]}</li>)}</ul> : <p>{j.summary[lang]}</p>}
+      </section>
+    ))}
+    <h2>{lang === 'es' ? 'Proyecto destacado' : 'Featured project'}</h2>
+    <section><h3>{previa.name[lang]}: {previa.tagline[lang]}</h3><p>{previa.summary[lang]} {previa.note[lang]} <a href={previa.links[1].url}>{previa.links[1].label[lang]}</a></p></section>
+    <h2>{ui.skills.title[lang]}</h2>
+    {(['work', 'study', 'learning'] as const).map((l) => <p><b>{ui.skills.levels[l][lang]}:</b> {skillGroups.flatMap((g) => g.skills).filter((s) => s.level === l).map((s) => skill(s.name)).join(', ')}.</p>)}
+    <h2>{ui.education.title[lang]}</h2>
+    {degrees.map((d) => <h3>{d.title[lang]}, {d.org}<span>{d.date[lang]}</span></h3>)}
+    <p>{courses.slice(0, 3).map((c) => `${c.title}, ${c.org}`).join('; ')}.</p>
+    <p><b>{ui.education.languages[lang]}:</b> {ui.education.languageList[lang]}</p>
+  </main>
+</Base>
+
+<style is:global>
+  @page { size: Letter; margin: 13mm 15mm; }
+  html:has(.cv), body:has(.cv) { background: #fff; color: #161b26; color-scheme: light; }
+  .cv { max-width: 48rem; margin: 0 auto; padding: 1rem; font-size: 9.6pt; line-height: 1.38; }
+  @media print { .cv { max-width: none; padding: 0; } }
+  .cv h1 { font-size: 21pt; font-weight: 650; }
+  .cv .role { font-size: 11pt; font-weight: 600; color: #1f56c4; }
+  .cv a { color: #1f56c4; }
+  .cv .intro { margin-top: 5pt; }
+  .cv h2 { margin: 9pt 0 3pt; border-bottom: 1px solid #c9d2e3; padding-bottom: 2pt; font-size: 12pt; font-weight: 650; }
+  .cv h3 { display: flex; justify-content: space-between; gap: 1rem; margin-top: 4pt; font-family: var(--font-sans); font-size: 9.8pt; font-weight: 700; line-height: 1.35; }
+  .cv h3 span { flex: none; font-weight: 400; color: #4d586e; }
+  .cv ul { list-style: disc; padding-left: 13pt; }
+  .cv section { break-inside: avoid; }
+</style>

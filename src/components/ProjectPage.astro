@@ -1,0 +1,53 @@
+---
+import Base from '../layouts/Base.astro';
+import ArchDiagram from './ArchDiagram.astro';
+import Metrics from './Metrics.astro';
+import Reconcile from './Reconcile.astro';
+import RiskLab from './RiskLab.astro';
+import { ui } from '../content/site';
+import { projects } from '../content/projects';
+import type { Project } from '../content/projects/types';
+import { homePath, projectPath, type Lang } from '../lib/i18n';
+
+interface Props { lang: Lang; project: Project }
+const { lang, project: p } = Astro.props;
+const next = projects[(projects.indexOf(p) + 1) % projects.length];
+---
+<Base lang={lang} title={p.name[lang]} description={p.summary[lang]} alternate={projectPath(lang === 'es' ? 'en' : 'es', p.slug)}>
+  <article class="wrap pt-10 pb-20 sm:pt-16">
+    <a class="link inline-block py-2 text-muted" href={`${homePath(lang)}#proyectos`}>{ui.projects.back[lang]}</a>
+    <header class="mt-6 max-w-4xl">
+      <h1 class="text-[clamp(2.5rem,6.5vw,4.5rem)] font-semibold tracking-[-0.035em]">{p.name[lang]}</h1>
+      <p class="mt-4 text-xl text-glow sm:text-2xl">{p.tagline[lang]}</p>
+      <p class="mt-6 max-w-[62ch] text-lg">{p.summary[lang]}</p>
+      <p class="mt-3 text-muted">{p.note[lang]}</p>
+      <p class="mt-5 font-mono text-[0.9rem] text-muted">{p.stack.join(', ')}</p>
+      {p.links.length > 0 && (
+        <ul class="mt-7 flex flex-wrap gap-3" aria-label={ui.projects.links[lang]}>
+          {p.links.map((l, i) => <li><a href={l.url} class:list={['btn', i ? 'btn-line' : 'btn-main']}>{l.label[lang]}</a></li>)}
+        </ul>
+      )}
+    </header>
+    {p.sections.map((s) => (
+      <section class="pt-16 [content-visibility:auto] [contain-intrinsic-size:auto_40rem] sm:pt-20">
+        <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{s.title[lang]}</h2>
+        {s.body && <div class="mt-5 grid max-w-[68ch] gap-4 text-lg">{s.body.map((t) => <p>{t[lang]}</p>)}</div>}
+        {s.list && <ul class="mt-5 grid max-w-[68ch] list-disc gap-3 pl-5 text-lg marker:text-teal">{s.list.map((t) => <li>{t[lang]}</li>)}</ul>}
+        {s.widget && (
+          <div class="mt-8">
+            {s.widget === 'risk-lab' && <RiskLab lang={lang} />}
+            {s.widget === 'metrics' && <Metrics lang={lang} />}
+            {s.widget === 'reconcile' && <Reconcile lang={lang} />}
+            {s.widget === 'arch-data' && <ArchDiagram lang={lang} only="data" />}
+            {s.widget === 'arch-ml' && <ArchDiagram lang={lang} only="ml" />}
+            {s.widget === 'arch-infra' && <ArchDiagram lang={lang} only="infra" />}
+          </div>
+        )}
+      </section>
+    ))}
+    <nav class="mt-24 border-t border-line pt-8" aria-label={ui.projects.next[lang]}>
+      <p class="text-muted">{ui.projects.next[lang]}</p>
+      <a class="link mt-1 inline-block font-display text-3xl font-semibold" href={projectPath(lang, next.slug)}>{next.name[lang]}</a>
+    </nav>
+  </article>
+</Base>

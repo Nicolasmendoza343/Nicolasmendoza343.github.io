@@ -1,0 +1,78 @@
+---
+import { evaluation, models, moments } from '../lib/evaluation';
+import { b, num, type Lang } from '../lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const metrics = [
+  { id: 'ROC-AUC', label: 'ROC-AUC', max: 1, why: b('Qué tan bien separa el modelo los pedidos tarde de los que llegan a tiempo. Al azar daría 0,5.', 'How well the model separates late orders from on-time ones. Chance would give 0.5.') },
+  { id: 'AUC-PR', label: 'Average Precision', max: 0.6, why: b('Qué tan arriba quedan los pedidos tarde cuando se ordenan por riesgo. Al azar daría 0,036.', 'How near the top late orders land when ranked by risk. Chance would give 0.036.') },
+  { id: 'recall', label: 'Recall', max: 1, why: b('De todos los pedidos que llegaron tarde, qué parte marcó el modelo.', 'Of all the orders that arrived late, the share the model flagged.') },
+  { id: 'precisión', label: 'Precision', max: 0.1, why: b('De todos los pedidos que marcó el modelo, qué parte llegó tarde de verdad.', 'Of all the orders the model flagged, the share that really arrived late.') },
+  { id: 'F1', label: 'F1', max: 0.2, why: b('Un solo número que combina precision y recall.', 'A single number combining precision and recall.') },
+] as const;
+const tx = {
+  pick: b('Métrica', 'Metric'),
+  scale: b('La escala de las barras va de 0 a', 'The bars run from 0 to'),
+  table: b('Ver todas las métricas en una tabla', 'View all metrics as a table'),
+  model: b('Modelo', 'Model'), moment: b('Momento', 'Moment'),
+};
+---
+<metric-compare class="panel block">
+  <div class="seg" role="group" aria-label={tx.pick[lang]}>
+    {metrics.map((m, i) => <button type="button" data-metric={i} aria-pressed={i === 0 ? 'true' : 'false'}>{m.label}</button>)}
+  </div>
+  {metrics.map((m, i) => (
+    <div data-view hidden={i > 0} class="mt-6">
+      <p class="max-w-[65ch] text-lg">{m.why[lang]}</p>
+      <div class="mt-8 grid gap-10 md:grid-cols-2">
+        {moments.map((mo) => (
+          <div>
+            <h3 class="text-xl font-semibold">{mo.label[lang]}</h3>
+            <dl class="mt-4 grid gap-4">
+              {models.map((k) => {
+                const v = evaluation.detalle[mo.id][k.id][m.id];
+                return (
+                  <div class="bar-row">
+                    <dt class="flex justify-between gap-4"><span>{k.label[lang]}</span></dt>
+                    <dd class="mt-1.5 flex items-center gap-3">
+                      <span class="h-4 flex-1 rounded-r bg-ink"><span class="bar block h-full rounded-r" style={`width:${(v / m.max) * 100}%;background:${k.color}`}></span></span>
+                      <span class="w-14 text-right font-semibold tabular-nums">{num(v, lang, 3)}</span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <p class="mt-6 text-[0.95rem] text-muted">{tx.scale[lang]} {num(m.max, lang, m.max < 1 ? 1 : 0)}.</p>
+    </div>
+  ))}
+  <details class="mt-4">
+    <summary class="link inline-block py-2">{tx.table[lang]}</summary>
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label={tx.table[lang]}>
+      <table class="data-table mt-3 min-w-[40rem]">
+        <thead><tr><th scope="col">{tx.model[lang]}</th><th scope="col">{tx.moment[lang]}</th>{metrics.map((m) => <th scope="col">{m.label}</th>)}</tr></thead>
+        <tbody>{moments.map((mo) => models.map((k) => <tr><td>{k.label[lang]}</td><td>{mo.label[lang]}</td>{metrics.map((m) => <td>{num(evaluation.detalle[mo.id][k.id][m.id], lang, 3)}</td>)}</tr>))}</tbody>
+      </table>
+    </div>
+  </details>
+</metric-compare>
+
+<style>
+  .bar { transition: filter .2s; }
+  .bar-row:hover .bar { filter: brightness(1.2); }
+</style>
+
+<script>
+  class MetricCompare extends HTMLElement {
+    connectedCallback() {
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-metric]')];
+      const views = [...this.querySelectorAll<HTMLElement>('[data-view]')];
+      buttons.forEach((b, i) => b.addEventListener('click', () => {
+        buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        views.forEach((v, n) => { v.hidden = n !== i; });
+      }));
+    }
+  }
+  customElements.define('metric-compare', MetricCompare);
+</script>

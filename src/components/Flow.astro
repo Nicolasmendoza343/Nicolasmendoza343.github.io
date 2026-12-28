@@ -1,0 +1,100 @@
+---
+import { ui } from '../content/site';
+import type { Lang } from '../lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+---
+<figure class="mt-12 sm:mt-16">
+  <canvas id="flow" class="block h-44 w-full sm:h-60" role="img" aria-label={ui.hero.flowAlt[lang]}></canvas>
+  <figcaption class="wrap mt-3 grid grid-cols-4 gap-2 text-center text-[0.8rem] leading-snug text-muted sm:text-[0.95rem]">
+    {ui.hero.flow.map((label) => <span>{label[lang]}</span>)}
+  </figcaption>
+</figure>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('#flow')!;
+  const screen = canvas.getContext('2d')!;
+  const net = document.createElement('canvas');
+  let ctx = screen;
+  const ROWS = 7, HIDDEN = 5, RANKS = 9;
+  const xs = [-0.02, 0.2, 0.3, 0.44, 0.56, 0.68, 0.8, 1.02];
+  const color = { raw: [125, 140, 170], table: [76, 141, 255], model: [162, 116, 245], top: [69, 220, 203], low: [70, 84, 116] };
+  type RGB = number[];
+
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const slot = (i: number, n: number, pad = 0.12) => pad + (i / (n - 1)) * (1 - 2 * pad);
+  const dots = Array.from({ length: 130 }, (_, i) => {
+    const late = rnd() < 0.22;
+    const rank = late ? Math.floor(rnd() * 2) : 2 + Math.floor(rnd() * (RANKS - 2));
+    const row = slot(Math.floor(rnd() * ROWS), ROWS);
+    const out = slot(rank, RANKS, 0.08);
+    return { late, phase: i / 130, ys: [rnd(), rnd(), row, row, slot(Math.floor(rnd() * HIDDEN), HIDDEN, 0.2), out, out, out] };
+  });
+
+  const mix = (a: RGB, c: RGB, t: number) => `rgb(${a.map((v, i) => Math.round(v + (c[i] - v) * t)).join()})`;
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  let w = 0, h = 0;
+
+  function resize() {
+    const dpr = Math.min(devicePixelRatio, 1.5);
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    for (const c of [canvas, net]) {
+      c.width = w * dpr; c.height = h * dpr;
+      c.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    ctx = net.getContext('2d')!;
+    drawNet();
+    ctx = screen;
+  }
+
+  function drawNet() {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(76,141,255,.16)';
+    for (let i = 0; i < ROWS; i++) line(0.3, slot(i, ROWS), 0.44, slot(i, ROWS));
+    ctx.strokeStyle = 'rgba(162,116,245,.15)';
+    for (let k = 0; k < HIDDEN; k++) {
+      for (let i = 0; i < ROWS; i++) line(0.44, slot(i, ROWS), 0.56, slot(k, HIDDEN, 0.2));
+      for (let r = 0; r < RANKS; r++) line(0.56, slot(k, HIDDEN, 0.2), 0.68, slot(r, RANKS, 0.08));
+    }
+  }
+
+  function draw(time: number) {
+    ctx.clearRect(0, 0, w, h);
+    if (w) ctx.drawImage(net, 0, 0, w, h);
+    const size = w < 640 ? 1.9 : 2.8;
+    for (const d of dots) {
+      const x = -0.02 + ((d.phase + time) % 1) * 1.04;
+      let s = 0;
+      while (s < xs.length - 2 && x > xs[s + 1]) s++;
+      const t = (x - xs[s]) / (xs[s + 1] - xs[s]);
+      const y = d.ys[s] + (d.ys[s + 1] - d.ys[s]) * (s === 1 ? ease(t) : t);
+      const end = d.late ? color.top : color.low;
+      ctx.fillStyle = s < 1 ? mix(color.raw, color.raw, 0) : s < 2 ? mix(color.raw, color.table, t)
+        : s < 3 ? mix(color.table, color.table, 0) : s < 4 ? mix(color.table, color.model, t) : s < 5 ? mix(color.model, end, t) : mix(end, end, 0);
+      ctx.beginPath();
+      ctx.arc(x * w, y * h, d.late && s > 4 ? size * 1.45 : size, 0, 7);
+      ctx.fill();
+    }
+    for (let k = 0; k < HIDDEN; k++) {
+      ctx.fillStyle = '#0a0f1d'; ctx.strokeStyle = '#a274f5'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0.56 * w, slot(k, HIDDEN, 0.2) * h, w < 640 ? 4 : 7, 0, 7); ctx.fill(); ctx.stroke();
+    }
+  }
+  function line(x1: number, y1: number, x2: number, y2: number) {
+    ctx.beginPath(); ctx.moveTo(x1 * w, y1 * h); ctx.lineTo(x2 * w, y2 * h); ctx.stroke();
+  }
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let visible = false, frame = 0, clock = 0, last = 0;
+  const loop = (now: number) => {
+    if (now - last > 30) {
+      clock += Math.min(now - last, 60) / 26000; last = now;
+      draw(clock);
+    }
+    frame = visible && !still.matches ? requestAnimationFrame(loop) : 0;
+  };
+  const start = () => { if (!frame && visible && !still.matches) { last = performance.now(); frame = requestAnimationFrame(loop); } };
+  new ResizeObserver(() => { resize(); draw(clock); }).observe(canvas);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; start(); }).observe(canvas);
+  still.addEventListener('change', start);
+</script>
